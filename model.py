@@ -401,3 +401,33 @@ def blocks_needed(num_tokens, block_size):
 
     return num_blocks
 
+# Step 18 - init_block_allocator
+def init_block_allocator(num_blocks, block_size, d_model):
+    """
+    set up paged KV cache allocator for use across many seqs 
+
+    The allocator pre-allocates two global zeroed storage tensors (one for key, one for values) 
+    shaped `(num_blocks, block_size, d_model)`, tracks a free list of block ids
+    and keeps a per-sequence table mapping seq_id to the blocks it owns and how many tokens it currently holds
+
+    Returns:
+        dict of K_blocks, V_blocks, free_list, block_size, num_blocks, d_model, and seq_tables.
+    """
+
+    K = np.zeros((num_blocks, block_size, d_model))
+    V = K.copy() 
+
+    free_list = np.arange(num_blocks).tolist()
+
+    seq_tables = {} 
+
+    return {
+        "K_blocks": K,
+        "V_blocks": V,
+        "free_list": free_list,
+        "block_size": block_size,
+        "num_blocks": num_blocks,
+        "d_model": d_model,
+        "seq_tables": seq_tables
+    }
+
