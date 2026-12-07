@@ -465,3 +465,44 @@ def free_block(allocator, block_id):
 
     allocator['free_list'].append(block_id)
 
+# Step 21 - append_to_paged_cache
+def append_to_paged_cache(allocator, seq_id, k_new, v_new):
+    """
+    write the t new key/value rows into the sequence's paged blocks, 
+    allocating fresh blocks from the free list when the current block table cannot hold the new positions. 
+
+    the function must update the sequence's running length so later attention steps know how many valid slots exist. 
+
+    k_new and v_new have shape (t, d_model) 
+    and are written into consecutive logical positions starting just after the sequence's current length. 
+
+    track the per-sequence length under allocator['seq_lengths'][seq_id] (initialize to 0 on first call).
+    """
+    block_size = allocator['block_size']
+    
+    t, d_model = k_new.shape
+
+    seq_lengths = allocator.setdefault("seq_lengths", {})
+    cur_len = seq_lengths.get(seq_id, 0)
+    new_len = cur_len + t
+
+    # only allocate blocks beyond what the sequence already holds
+    # note that we can continue to use the last existing block (to reduce internal fragmentation) 
+    existing_blocks = len(allocator["seq_tables"].get(seq_id, []))
+    target_blocks = blocks_needed(new_len, block_size)
+    for _ in range(max(0, target_blocks - existing_blocks)):
+        allocate_block(allocator, seq_id)
+
+    block_table = allocator["seq_tables"][seq_id]
+
+    for i in range(t):
+        logical_pos = cur_len + i
+        tbl_idx = logical_pos // block_size
+        slot_idx = logical_pos % block_size
+        phys_block_id = block_table[tbl_idx]
+
+        allocator["K_blocks"][phys_block_id, slot_idx] = k_new[i]
+        allocator["V_blocks"][phys_block_id, slot_idx] = v_new[i]
+
+    seq_lengths[seq_id] = new_len
+
