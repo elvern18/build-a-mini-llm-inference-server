@@ -782,3 +782,51 @@ def build_batch_step_input(sequences):
         "input_ids": np.array(input_ids, dtype = np.int64) 
     }
 
+# Step 32 - batched_decode_step
+def batched_decode_step(params, sequences, sampling_config):
+    '''
+    advances every active sequence in a batch by exactly one token in lockstep. 
+
+    For each sequence whose done flag is False, 
+    run a single decode forward pass on its own KV cache, 
+    turn the returned logits into a sampled (or greedy) next token, 
+    and append that token to seq['token_ids']. 
+
+    Sequences already marked done must be left untouched. 
+    The function mutates sequences in place and also returns it.
+    '''
+
+    batch = build_batch_step_input(sequences)
+
+    greedy = sampling_config.get("greedy", False)
+    temperature = sampling_config.get("temperature", None)
+    top_k = sampling_config.get("top_k", None)
+    top_p = sampling_config.get("top_p", None)
+    rng = sampling_config.get('rng', None)
+
+    for i, active_idx in enumerate(batch['active_indices']):
+
+        input_id = batch['input_ids'][i]
+        
+        logits, cache = model_decode_step(input_id, sequences[active_idx]['kv_cache'], params)
+
+        if temperature:
+            logits = apply_temperature(logits, temperature)
+
+        if top_k: 
+            logits = top_k_filter(logits, top_k)
+
+        if top_p:
+            probs = top_p_filter(logits, top_p)
+
+        probs = stable_softmax(logits)
+
+        if greedy:
+            token_id = int(greedy_select(probs))
+        else:
+            token_id = int(sample_from_probs(probs, rng))
+
+        sequences[active_idx]['token_ids'].append(token_id)
+
+    return sequences
+
