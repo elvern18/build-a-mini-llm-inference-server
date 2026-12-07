@@ -281,3 +281,34 @@ def append_kv(cache, k_new, v_new):
     cache["length"] = end
     return cache
 
+# Step 14 - causal_attention
+import numpy as np
+
+def causal_attention(q, k, v, is_causal=True):
+    """
+    given query, key, and value matrices of shape (Tq, D) and (Tk, D), 
+    compute scaled dot-product attention and return the attended output of shape (Tq, D). 
+
+    when is_causal=True, 
+    position i in the queries must not attend to keys at positions j > i + (Tk - Tq) 
+    (so the standard causal mask applies when Tq == Tk, 
+    and a single decode query Tq=1 attends to all Tk keys).
+
+    Formula:
+    softmax(qk^T / sqrt(dim)) * v 
+    """
+
+    tq, d_model = q.shape
+    tk = k.shape[0]  # tk = tv 
+
+    scores = q @ k.T / (d_model ** 0.5)
+    
+    if is_causal:
+        # np.triu() is upper trinagle of an array, where True marks the disallowed (maskeed-out) future positions
+        # hence, thee allowed attention pattern is lower triangular
+        # k refers to the diagonal offset relative to the main diagonal k = 0 ,   
+        mask = np.triu(np.ones((tq, tk), dtype = bool), k = tk - tq + 1)
+        scores = np.where(mask, -np.inf, scores)
+    
+    return stable_softmax(scores) @ v
+
