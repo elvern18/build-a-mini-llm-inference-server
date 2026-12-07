@@ -628,3 +628,36 @@ def make_request(request_id: int, prompt_token_ids: list[int], max_new_tokens: i
         "sampling_params": sampling_params
     }
 
+# Step 27 - init_sequence_state
+def init_sequence_state(request, params):
+    """
+    Bootstraps one inference sequence by running model prefill on the prompt 
+    and packaging the resulting per-sequence state. 
+
+    The returned dict must hold the request id, 
+    the original prompt token ids, 
+    an empty generated token list, 
+    the KV cache produced by prefill, 
+    the logits for the next-token decision, 
+    a done flag, 
+    and the sampling configuration. 
+
+    Downstream decode helpers will read from this dict and mutate it in place each step.
+    """
+
+    logits, cache = model_prefill(request['prompt_token_ids'], params)
+
+    state = {
+        "request_id": request['request_id'],
+        "prompt_token_ids": request['prompt_token_ids'].copy(),
+        "max_new_tokens": request['max_new_tokens'],
+        "sampling_params": request['sampling_params'].copy()
+    }
+
+    state['last_logits'] = logits
+    state['cache'] = cache 
+    state['done'] = False 
+    state['generated'] = [] 
+
+    return state
+
