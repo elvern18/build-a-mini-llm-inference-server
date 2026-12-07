@@ -142,17 +142,23 @@ def encode_prompt(text, vocab, add_bos=True):
     token_to_id: Dict[char, int]
     id_to_token: List[char], where id maps to char 
 
-    convert `text: str` to token embedding 
+    convert `text: str` to token ids  
+
+    There are usually 2 parts to converting string to embeddings:
+    1. tokenization (ie this encode_prompt func)
+    2. embedding lookup: List[int] → `Tensor` of shape `(seq_len, dim)`
+    each integer ID indexes into a learned matrix of shape `(vocab_size, dim)` 
+    and pulls out a `dim`-dimensional vector.
     """
 
     token_to_id: Dict[str, int] = vocab["token_to_id"]
     id_to_token: List[str] = vocab['id_to_token']
 
-    embedding = [token_to_id["<bos>"]] if add_bos else [] 
+    ids = [token_to_id["<bos>"]] if add_bos else [] 
 
-    embedding.extend([token_to_id.get(char, token_to_id["<unk>"]) for char in text]) 
+    ids.extend([token_to_id.get(char, token_to_id["<unk>"]) for char in text]) 
 
-    return embedding
+    return ids
 
 # Step 9 - decode_tokens
 def decode_tokens(token_ids, vocab, skip_special=True):
