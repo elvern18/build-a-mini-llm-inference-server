@@ -431,3 +431,26 @@ def init_block_allocator(num_blocks, block_size, d_model):
         "seq_tables": seq_tables
     }
 
+# Step 19 - allocate_block
+def allocate_block(allocator, seq_id):
+    """
+    reserve one KV block for a sequence. 
+    Pop a single block id from the allocator's free list, 
+    append it to that sequence's block table 
+    (creating an empty list entry if the sequence has never been seen), 
+    and return the allocated block id. 
+
+    If no free blocks remain,
+    raise a RuntimeError with a clear out-of-memory message. 
+    The allocator dict is mutated in place.
+    """
+    
+    if not allocator["free_list"]:
+        raise RuntimeError("OOM")
+
+    free_block_id = allocator['free_list'].pop()    
+
+    allocator['seq_tables'].setdefault(seq_id, []).append(free_block_id)
+
+    return free_block_id
+
