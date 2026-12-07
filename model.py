@@ -31,7 +31,12 @@ def stable_softmax(logits):
 
 # Step 2 - apply_temperature
 def apply_temperature(logits, temperature):
-    # TODO: scale logits by 1 / temperature; if temperature <= 0, return logits unchanged (greedy).
+    """
+    scale logits array by 1/temperature to sharpen / flatten next-token distribution. 
+    When temperature is positive, return the scaled logits. 
+    When temperature <= 0, treat this as a greedy request 
+    and return the logits unchanged so downstream argmax behavior is preserved.
+    """
     
     if temperature == 0:
         return logits 
