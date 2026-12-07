@@ -344,3 +344,37 @@ def model_prefill(token_ids, params):
 
     return (logits.astype(np.float64), cache)
 
+# Step 16 - model_decode_step
+def model_decode_step(token_id: int, cache: dict, params: dict):
+    """
+    advance generation by one token using existing KV cache.
+
+    1. embed the single incoming token_id
+    2. project it to Q/K/V using the shared params
+    3. update the cache in place with the new key/value row
+    4. attend over every stored entry
+    5. project the attention output to next-token logits
+
+    The params dict carries the same keys used by model_prefill 
+    (token embedding E, attention projections Wq/Wk/Wv/Wo, and output head W_out). 
+    
+    Return the logits vector of shape (V,) together with the updated cache.
+    """
+
+    embedding = embed_tokens([token_id], params['embedding'])
+
+    q = linear_projection(embedding, params['Wq']) # (T, d_model) @ (d_model, dq) = (T, dq), but T = 1 here
+    k = linear_projection(embedding, params['Wk'])
+    v = linear_projection(embedding, params['Wv'])
+    
+
+    append_kv(cache, k, v)
+    seq_len = cache["length"]
+    attention_score = causal_attention(q, cache["K"][:seq_len], cache["V"][:seq_len], True)
+    hidden_state = linear_projection(attention_score, params["Wo"])
+
+    
+    logits = linear_projection(hidden_state[-1], params['W_out']) # (V,)
+
+    return (logits.astype(np.float64), cache)
+
