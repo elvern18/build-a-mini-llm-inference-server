@@ -149,6 +149,8 @@ def encode_prompt(text, vocab, add_bos=True):
     2. embedding lookup: List[int] → `Tensor` of shape `(seq_len, dim)`
     each integer ID indexes into a learned matrix of shape `(vocab_size, dim)` 
     and pulls out a `dim`-dimensional vector.
+
+    This function is only doing (1) 
     """
 
     token_to_id: Dict[str, int] = vocab["token_to_id"]
