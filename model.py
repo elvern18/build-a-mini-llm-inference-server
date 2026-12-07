@@ -246,3 +246,38 @@ def init_kv_cache(max_seq_len, d_model):
         "length": 0 
     }
 
+# Step 13 - append_kv
+import numpy as np
+
+def append_kv(cache, k_new, v_new):
+    """
+    write new key and value rows into a contiguous KV cache
+
+    Args:   
+        cache: {
+            "K": np.array((max_seq_len, d_model), dtype = np.float32),
+            "V": np.array((max_seq_len, d_model), dtype = np.float32),
+            "length": 0 
+        }
+        k_new, v_new: np.array of (t, d_model) shape 
+
+    Returns:
+        new_cache: same Dict format as `cache` arg
+    """
+
+    t, d_model = k_new.shape
+    start = cache["length"]
+    end = start + t
+
+    max_len, cache_d_model = cache["K"].shape
+    if end > max_len:
+        raise ValueError(
+            f"KV cache overflow: cannot append {t} rows starting at {start} "
+            f"into cache of max length {max_len}."
+        )
+
+    cache["K"][start:end] = k_new
+    cache["V"][start:end] = v_new
+    cache["length"] = end
+    return cache
+
