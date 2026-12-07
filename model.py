@@ -142,7 +142,7 @@ def encode_prompt(text, vocab, add_bos=True):
     token_to_id: Dict[char, int]
     id_to_token: List[char], where id maps to char 
 
-    convert `text: str` to word embedding 
+    convert `text: str` to token embedding 
     """
 
     token_to_id: Dict[str, int] = vocab["token_to_id"]
@@ -153,4 +153,31 @@ def encode_prompt(text, vocab, add_bos=True):
     embedding.extend([token_to_id.get(char, token_to_id["<unk>"]) for char in text]) 
 
     return embedding
+
+# Step 9 - decode_tokens
+def decode_tokens(token_ids, vocab, skip_special=True):
+    """
+    Note: a token is a char in this repo 
+
+    token_to_id: Dict[char, int]
+    id_to_token: List[char], where id maps to char 
+
+    convert `token_ids` (token embedding) into original string 
+    """
+
+    token_to_id: Dict[str, int] = vocab["token_to_id"]
+    id_to_token: List[str] = vocab['id_to_token']
+
+    tokens = [] 
+    if skip_special: 
+        tokens = [
+            token
+            for token_id in token_ids
+            if (token := id_to_token[token_id])[0] != "<"
+        ]
+
+    else:
+        tokens = [id_to_token[token_id] for token_id in token_ids]
+
+    return "".join(tokens)
 
