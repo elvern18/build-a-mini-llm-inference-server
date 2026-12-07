@@ -115,3 +115,22 @@ def greedy_select(logits):
     """
     return np.argmax(logits)
 
+# Step 7 - build_vocab
+def build_vocab(corpus, special_tokens):
+    
+    # tokens -> int ids 
+    # id-to-token list 
+
+    special_set = set(special_tokens)
+    unique_chars = sorted(
+        {ch for word in corpus for ch in word if ch not in special_set}
+    )
+
+    id_to_token = list(special_tokens) + unique_chars
+    token_to_id = {token: idx for idx, token in enumerate(id_to_token)}
+
+    return {
+        "token_to_id": token_to_id,
+        "id_to_token": id_to_token,
+    }
+
