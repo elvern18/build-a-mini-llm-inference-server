@@ -543,3 +543,17 @@ def gather_kv_from_blocks(allocator, seq_id):
     
     return K, V
 
+# Step 23 - paged_attention_step
+def paged_attention_step(q, allocator, seq_id):
+    '''
+    Given a single-query row q of shape (1, d_model), the allocator, and a seq_id, 
+    gather that sequence's keys and values from its blocks and run scaled-dot-product attention over them. 
+    
+    Treat the decode step as causal: the lone query token may attend to every cached key. 
+    Return the attention output as a (1, d_model) array.
+    '''
+
+    K, V = gather_kv_from_blocks(allocator, seq_id)
+
+    return causal_attention(q, K, V, True).astype(np.float64)
+
