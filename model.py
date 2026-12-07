@@ -713,3 +713,22 @@ def sequence_decode_step(state, params, rng):
 
     return (token_id, state)
 
+# Step 29 - is_sequence_done
+def is_sequence_done(state, eos_token_id):
+    """
+    Given a sequence state dict (with at least a generated list of token ids and a max_new_tokens budget) 
+    and an EOS token id, return True if generation should stop, otherwise False. 
+
+    Stop when the number of generated tokens has reached the budget, 
+    or when the most recently generated token equals eos_token_id. 
+
+    An empty generated list with a positive budget means the sequence has just started and is not done.
+    """
+
+    if state['max_new_tokens'] == 0:
+        return True 
+
+    return (len(state['generated']) == state['max_new_tokens']) or (
+        bool(state['generated']) and state['generated'][-1] == eos_token_id
+    )
+
