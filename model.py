@@ -10,7 +10,6 @@ import numpy as np
 import torch 
 import numpy as np
 def stable_softmax(logits):
-
     '''
     The problem with normal softmax is numerical instability when the input logits are very large or very small.
 
