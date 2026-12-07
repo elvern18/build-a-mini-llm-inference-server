@@ -52,7 +52,6 @@ def top_k_filter(logits, k):
     top-k per row retains their value 
     if k is >= vocab size (ie dim of row), do nothing.
     """
-    # TODO: keep only the k largest logits along the last axis, set the rest to -inf
     
     if k >= logits.shape[-1]:
         return logits.copy()
