@@ -40,3 +40,23 @@ def apply_temperature(logits, temperature):
 
     return logits / abs(temperature)
 
+# Step 3 - top_k_filter
+import numpy as np
+
+def top_k_filter(logits, k):
+    """
+    Mask logits outside the top-k per row to -inf.
+    top-k per row retains their value 
+    if k is >= vocab size (ie dim of row), do nothing.
+    """
+    # TODO: keep only the k largest logits along the last axis, set the rest to -inf
+    
+    if k >= logits.shape[-1]:
+        return logits.copy()
+
+    threshold = np.partition(logits, -k, axis=-1)[..., -k]
+
+    return np.where(logits >= np.expand_dims(threshold, axis=-1),
+                    logits,
+                    -np.inf)
+
