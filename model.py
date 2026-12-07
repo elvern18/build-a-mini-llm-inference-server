@@ -31,3 +31,12 @@ def stable_softmax(logits):
     probs = exp_logit / exp_logit.sum(dim=-1, keepdim=True)
     return probs.numpy()
 
+# Step 2 - apply_temperature
+def apply_temperature(logits, temperature):
+    # TODO: scale logits by 1 / temperature; if temperature <= 0, return logits unchanged (greedy).
+    
+    if temperature == 0:
+        return logits 
+
+    return logits / abs(temperature)
+
