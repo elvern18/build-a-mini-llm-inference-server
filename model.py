@@ -584,3 +584,28 @@ def free_sequence_blocks(allocator, seq_id):
         if seq_id in allocator['seq_lengths']:
             allocator['seq_lengths'].pop(seq_id)
 
+# Step 25 - kv_blocks_in_use
+def kv_blocks_in_use(allocator):
+    """
+    report the current paged KV allocator occupancy. 
+
+    Return a dict with keys 'used', 'free', and 'total', 
+    where total is the allocator's configured block count, 
+    free is the number of blocks still on the free list, and used is total minus free. 
+
+    This is a small accounting helper used by the scheduler to decide whether new sequences can be admitted.
+    """
+
+    free = len(allocator['free_list'])
+    seq_tables = allocator['seq_tables'] 
+    used = 0 
+
+    for seq_id, block_ids in seq_tables.items():
+        used += len(block_ids)
+
+    return {
+        "used": used,
+        "free": free, 
+        "total": used + free 
+    }
+
