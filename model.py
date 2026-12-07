@@ -312,3 +312,35 @@ def causal_attention(q, k, v, is_causal=True):
     
     return stable_softmax(scores) @ v
 
+# Step 15 - model_prefill
+def model_prefill(token_ids, params):
+    """
+    prefill pass of a tiny single-layer transformer. 
+    1. embed the token_ids of shape (T,), 
+    2. project them to Q, K, V with the weight matrices in params, 
+    3. write the K and V rows into a freshly initialized KV cache, 
+    4. run a single causal self-attention block, project the attention output with Wo, 
+    5. project the LAST position's hidden state through W_out to return next-token logits. 
+    
+    The function returns (logits, cache) where logits has shape (V,) and cache is the populated KV cache dict.
+
+    Wq, Wk, Wv should be d_model x d{k/q/v}
+    """
+    d_model = params['embedding'].shape[-1]
+
+    embedding = embed_tokens(token_ids, params["embedding"]) # T x d_model
+
+    q = linear_projection(embedding, params['Wq']) # (T, d_model) @ (d_model, dq) = (T, dq) 
+    k = linear_projection(embedding, params['Wk'])
+    v = linear_projection(embedding, params['Wv'])
+
+    cache = init_kv_cache(params['max_seq_len'], d_model)
+    cache = append_kv(cache, k, v)
+
+    attention_score = causal_attention(q, k, v, True)
+    hidden_state = linear_projection(attention_score, params["Wo"])
+
+    logits = linear_projection(hidden_state[-1], params['W_out']) # (V,)
+
+    return (np.round(logits.astype(np.float64), 4), cache)
+
