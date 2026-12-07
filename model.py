@@ -342,5 +342,5 @@ def model_prefill(token_ids, params):
 
     logits = linear_projection(hidden_state[-1], params['W_out']) # (V,)
 
-    return (np.round(logits.astype(np.float64), 4), cache)
+    return (logits.astype(np.float64), cache)
 
