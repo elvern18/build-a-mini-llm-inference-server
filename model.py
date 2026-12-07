@@ -60,3 +60,27 @@ def top_k_filter(logits, k):
                     logits,
                     -np.inf)
 
+# Step 4 - top_p_filter
+import numpy as np 
+def top_p_filter(logits, p):
+    # TODO: keep smallest set of tokens whose cumulative prob >= p, mask the rest to -inf.
+    probs = stable_softmax(logits) 
+
+    sorted_indices = np.argsort(-probs, axis=-1)
+    sorted_probs = np.take_along_axis(probs, sorted_indices, axis=-1)
+    cumulative_probs = np.cumsum(sorted_probs, axis=-1)
+
+    # keep tokens until cumulative probability reaches p. sorted_keep is bool array 
+    sorted_keep = cumulative_probs - sorted_probs < p
+
+    # scatter the mask back to original token positions 
+    # -> `keep` is bool array, sets `keep` values based on sorted_indices on their corresponding sorted_keep values
+    # ie sorted_indices and sorted_keep are in the same order (in terms of indices)
+    # then those indices in `keep` to their corresponding `sorted_keep` value 
+    # this boolean array will be a mask for `logits` 
+    keep = np.zeros_like(probs, dtype=bool)
+    np.put_along_axis(keep, sorted_indices, sorted_keep, axis=-1)
+
+    # mask filtered logits
+    return np.where(keep, logits, -np.inf)
+
