@@ -506,3 +506,40 @@ def append_to_paged_cache(allocator, seq_id, k_new, v_new):
 
     seq_lengths[seq_id] = new_len
 
+# Step 22 - gather_kv_from_blocks
+def gather_kv_from_blocks(allocator, seq_id):
+    '''
+    reconstructs a contiguous view of a sequence's keys and values from its paged blocks. 
+    
+    Use the sequence's block table 
+    (
+        allocator['seq_tables'][seq_id] 
+        as a list of block ids plus its length in allocator['seq_lengths'][seq_id]
+    ) 
+    to copy out the valid rows from K_blocks and V_blocks into two (length, d_model) arrays. 
+    
+    Return the pair (K, V) as np.float32 arrays. 
+    This is the bridge that lets attention treat a paged cache as if it were contiguous.
+    '''
+
+    block_ids = allocator['seq_tables'][seq_id] # list 
+
+    seq_len = allocator['seq_lengths'].get(seq_id, 0)
+    d_model = allocator['d_model']
+    block_size = allocator["block_size"]
+    
+    K = np.zeros((seq_len, d_model), dtype=np.float32)
+    V = np.zeros((seq_len, d_model), dtype=np.float32)
+
+    remaining_seq_len = seq_len
+    for pos in range(seq_len): 
+
+        tbl_idx = pos // block_size 
+        slot_idx = pos % block_size
+        phys_block_id = block_ids[tbl_idx]
+        
+        K[pos] = allocator["K_blocks"][phys_block_id, slot_idx]
+        V[pos] = allocator["V_blocks"][phys_block_id, slot_idx]
+    
+    return K, V
+
