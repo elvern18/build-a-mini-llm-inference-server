@@ -454,3 +454,14 @@ def allocate_block(allocator, seq_id):
 
     return free_block_id
 
+# Step 20 - free_block
+def free_block(allocator, block_id):
+    """
+    return a single block id back to the allocator's free list by appending `block_id` 
+
+    Thus, this makes block_id available again for future allocations. 
+    The function should mutate the allocator in place and return None.
+    """
+
+    allocator['free_list'].append(block_id)
+
