@@ -89,3 +89,20 @@ def top_p_filter(logits, p):
     # mask filtered logits
     return np.where(keep, logits, -np.inf)
 
+# Step 5 - sample_from_probs
+def sample_from_probs(probs, rng):
+    """
+    sample a single token id from a categorical distribution `probs`.
+    Args:
+        `probs`: 1D numpy array of length V, whose sum(probs) = 1 
+        `rng`: numpy.random.Generator 
+    Returns:
+        sampled index as a python int in range of [0, V) 
+    """
+
+    # rng.choice() takes in an int and samples from np.arange(n) 
+    # also takes in `p` whereby they sample from that probability distribution (must sum to 1)
+    
+    idx = rng.choice(probs.size, p=probs)
+    return int(idx)
+
