@@ -378,3 +378,26 @@ def model_decode_step(token_id: int, cache: dict, params: dict):
 
     return (logits.astype(np.float64), cache)
 
+# Step 17 - blocks_needed
+def blocks_needed(num_tokens, block_size):
+    """
+    compute num fixed-size kv blocks required to store `num_tokens` 
+
+    paged KV cache stores tokens in equally sized blocks
+
+    if tokens dont fill the last block exactly, that partial block still counts (internal fragmentation) 
+
+    return 0 when they are no tokens 
+    """
+
+    if num_tokens <= 0:
+        return 0 
+    
+    num_blocks = num_tokens // block_size
+
+    # check if last block is partial block 
+    if num_tokens % block_size:
+        num_blocks += 1
+
+    return num_blocks
+
