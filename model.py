@@ -609,3 +609,22 @@ def kv_blocks_in_use(allocator):
         "total": used + free 
     }
 
+# Step 26 - make_request
+def make_request(request_id: int, prompt_token_ids: list[int], max_new_tokens: int, sampling_params: dict):
+    """
+    packages a single inference request into a dictionary record. 
+    The returned dict must carry the request id, 
+    the prompt token ids (as a fresh list copy so later mutation of the caller's list does not leak in), 
+    the max new tokens budget, 
+    and the sampling parameters dict. 
+
+    Keys must be exactly 'request_id', 'prompt_token_ids', 'max_new_tokens', and 'sampling_params'.
+    """
+
+    return {
+        "request_id": request_id,
+        "prompt_token_ids": prompt_token_ids.copy(),
+        "max_new_tokens": max_new_tokens,
+        "sampling_params": sampling_params
+    }
+
