@@ -228,3 +228,21 @@ def linear_projection(x, weight, bias=None):
 
     return y
 
+# Step 12 - init_kv_cache
+import numpy as np
+
+def init_kv_cache(max_seq_len, d_model):
+
+    """
+    allocates an empty contiguous KV cache for a single seq.
+
+    Returns:
+        Dictionary of K and V empty matrices of shape (max_seq_len, d_model)
+        and 'length' key, which keep tracks of how many positions have been written so far 
+    """
+    return {
+        "K": np.zeros((max_seq_len, d_model), dtype = np.float32),
+        "V": np.zeros((max_seq_len, d_model), dtype = np.float32),
+        "length": 0 
+    }
+
