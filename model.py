@@ -830,3 +830,77 @@ def batched_decode_step(params, sequences, sampling_config):
 
     return sequences
 
+# Step 33 - static_batch_generate
+def static_batch_generate(params, requests, sampling_config, max_new_tokens):
+    '''
+    drive end-to-end generation across a batch of requests with synchronized decode steps. 
+    
+    For each request,
+    run prefill to build its KV cache and obtain the first set of logits,
+    then repeatedly sample 
+    and feed back the next token for every still-active sequence until each one hits its per-request budget 
+    or the global max_new_tokens cap. 
+    
+    Return one record per request with the request id 
+    and the list of generated token ids (the prompt is NOT included in the output).
+    '''
+    states = [None] * len(requests)
+    for i, req in enumerate(requests):
+        state = init_sequence_state(req, params)
+        states[i] = state 
+
+    greedy = sampling_config.get("greedy", False)
+    temperature = sampling_config.get("temperature", None)
+    top_k = sampling_config.get("top_k", None)
+    top_p = sampling_config.get("top_p", None)
+    rng = sampling_config.get('rng', None)
+
+    while True:
+        is_all_seq_done = True 
+
+        for i, state in enumerate(states):
+            if state['done']: 
+                continue 
+
+            if len(state['generated']) == min(max_new_tokens, state['max_new_tokens']):
+                state['done'] = True 
+                continue 
+
+            if state['generated']: 
+                last_token_id = state['generated'][-1] 
+                logits, cache = model_decode_step(last_token_id, state['cache'], params)
+            
+            else: 
+                logits = state['last_logits']
+
+            if temperature:
+                logits = apply_temperature(logits, temperature)
+
+            if top_k: 
+                logits = top_k_filter(logits, top_k)
+
+            if top_p:
+                probs = top_p_filter(logits, top_p)
+
+            probs = stable_softmax(logits)
+
+            if greedy:
+                token_id = int(greedy_select(probs))
+            else:
+                token_id = int(sample_from_probs(probs, rng))
+
+            state['generated'].append(token_id)
+            
+            is_all_seq_done = False
+
+        if is_all_seq_done:
+            break 
+    
+    return [
+        {
+            "request_id": state['request_id'],
+            "output_ids": state['generated']
+        }
+        for state in states 
+    ]
+
