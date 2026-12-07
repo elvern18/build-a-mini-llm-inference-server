@@ -63,7 +63,12 @@ def top_k_filter(logits, k):
 # Step 4 - top_p_filter
 import numpy as np 
 def top_p_filter(logits, p):
-    # TODO: keep smallest set of tokens whose cumulative prob >= p, mask the rest to -inf.
+    """
+    Given logits over a vocabulary and a probability threshold p in (0, 1], 
+    keep the smallest set of tokens whose probabilities (sorted highest first) sum to at least p, 
+    and mask every other entry to -inf. Works for both 1D logits of shape (V,) 
+    and 2D batched logits of shape (B, V), filtering along the last axis. 
+    """
     probs = stable_softmax(logits) 
 
     sorted_indices = np.argsort(-probs, axis=-1)
