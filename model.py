@@ -753,3 +753,32 @@ def generate_single_sequence(request, params, eos_token_id, rng):
 
     return token_ids
 
+# Step 31 - build_batch_step_input
+import numpy as np
+
+def build_batch_step_input(sequences):
+    '''
+    Given a list of sequence-state dicts (each with token_ids list, a done flag, and request_id), 
+    collect the next input token id for every sequence that is still active. 
+
+    Return a dict with active_indices (positions of active sequences in the original list, in order) 
+    and input_ids (an int64 NumPy array of shape (B,) holding the last token id of each active sequence).
+    '''
+    active_indices = [] 
+    input_ids = [] 
+    for i, seq in enumerate(sequences):
+        
+        if seq['done']: 
+            continue 
+            
+        last_token_id = seq['token_ids'][-1] 
+        
+        active_indices.append(i)
+        input_ids.append(last_token_id)
+
+
+    return {
+        "active_indices": active_indices,
+        "input_ids": np.array(input_ids, dtype = np.int64) 
+    }
+
