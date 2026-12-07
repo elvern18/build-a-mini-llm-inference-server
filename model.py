@@ -134,3 +134,23 @@ def build_vocab(corpus, special_tokens):
         "id_to_token": id_to_token,
     }
 
+# Step 8 - encode_prompt
+def encode_prompt(text, vocab, add_bos=True):
+    """
+    Note: a token is a char in this repo 
+
+    token_to_id: Dict[char, int]
+    id_to_token: List[char], where id maps to char 
+
+    convert `text: str` to word embedding 
+    """
+
+    token_to_id: Dict[str, int] = vocab["token_to_id"]
+    id_to_token: List[str] = vocab['id_to_token']
+
+    embedding = [token_to_id["<bos>"]] if add_bos else [] 
+
+    embedding.extend([token_to_id.get(char, token_to_id["<unk>"]) for char in text]) 
+
+    return embedding
+
