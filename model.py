@@ -193,3 +193,22 @@ def decode_tokens(token_ids, vocab, skip_special=True):
 
     return "".join(tokens)
 
+# Step 10 - embed_tokens
+import numpy as np
+
+def embed_tokens(token_ids, embedding_matrix):
+    """
+    convert seq of token ids into token embedding (dense vector representation)
+    
+    this is the 1st operation in the transformer forward pass 
+    
+    Args:
+        token_ids: list[int] of size T 
+        embedding_matrix: matrix of shape V x D, where V is |vocab| size 
+
+    Returns: 
+        token embedding: T x D embedding vectors 
+    """
+
+    return embedding_matrix[token_ids]
+
