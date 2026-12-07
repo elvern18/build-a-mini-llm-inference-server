@@ -110,7 +110,8 @@ def sample_from_probs(probs, rng):
 
 # Step 6 - greedy_select
 def greedy_select(logits):
-    # TODO: return the index of the maximum logit (ties -> lowest index).
-
+    """
+    choose index of largest logit value (and thus implicitly largest probability)
+    """
     return np.argmax(logits)
 
