@@ -732,3 +732,24 @@ def is_sequence_done(state, eos_token_id):
         bool(state['generated']) and state['generated'][-1] == eos_token_id
     )
 
+# Step 30 - generate_single_sequence
+def generate_single_sequence(request, params, eos_token_id, rng):
+    '''
+    drive end-to-end generation for one request: 
+    1. initialize the per-sequence state from the prompt
+    2. then keep producing tokens until the sequence is finished (EOS or the per-request budget is hit),
+    3. and finally return the list of generated token ids (the prompt tokens are NOT included).
+
+    Helpers used: init_sequence_state, sequence_decode_step, and is_sequence_done
+    The returned value is a plain list[int] of the newly generated ids in the order they were produced.
+    '''
+
+    state = init_sequence_state(request, params)
+    token_ids = [] 
+
+    while not is_sequence_done(state, eos_token_id):
+        token_id, state = sequence_decode_step(state, params, rng)
+        token_ids.append(token_id)
+
+    return token_ids
+
