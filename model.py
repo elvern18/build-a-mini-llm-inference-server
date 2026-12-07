@@ -170,7 +170,11 @@ def decode_tokens(token_ids, vocab, skip_special=True):
     token_to_id: Dict[char, int]
     id_to_token: List[char], where id maps to char 
 
-    convert `token_ids` (token embedding) into original string 
+    convert `token_ids`: List[int] into original string: str
+    
+        (softmax)  (sample)   (decode_token)
+    logits -> probs -> token_id -> string
+
     """
 
     token_to_id: Dict[str, int] = vocab["token_to_id"]
