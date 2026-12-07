@@ -661,3 +661,55 @@ def init_sequence_state(request, params):
 
     return state
 
+# Step 28 - sequence_decode_step
+def sequence_decode_step(state, params, rng):
+    """
+    The sequence state dict has keys cache (KV cache), 
+    last_logits (1D logits array for the next token), 
+    generated (list of produced token ids), 
+    request (carrying sampling_params), and status. 
+
+    Your job is to pick the next token from last_logits according to the sampling params, 
+    run one decode step to refresh the cache and logits, and append the new token to generated. 
+
+    Sampling params may include greedy (bool), temperature (float), top_k (int), and top_p (float). 
+    Return (next_token_id, state).
+    """
+
+
+
+    logits = state['last_logits']
+    sampling_params = (
+            state.get("sampling_params")
+            or state.get("request", {}).get("sampling_params")
+            or {}
+        )
+
+    greedy = sampling_params.get("greedy", False)
+    temperature = sampling_params.get("temperature", None)
+    top_k = sampling_params.get("top_k", None)
+    top_p = sampling_params.get("top_p", None)
+
+    if temperature:
+        logits = apply_temperature(logits, temperature)
+
+    if top_k: 
+        logits = top_k_filter(logits, top_k)
+
+    if top_p:
+        probs = top_p_filter(logits, top_p)
+
+    probs = stable_softmax(logits)
+
+    if greedy:
+        token_id = int(greedy_select(probs))
+    else:
+        token_id = int(sample_from_probs(probs, rng))
+
+    next_logits, cache = model_decode_step(token_id, state['cache'], params)
+
+    state['last_logits'] = next_logits 
+    state['generated'].append(token_id)
+
+    return (token_id, state)
+
