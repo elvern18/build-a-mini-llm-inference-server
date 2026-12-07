@@ -557,3 +557,30 @@ def paged_attention_step(q, allocator, seq_id):
 
     return causal_attention(q, K, V, True).astype(np.float64)
 
+# Step 24 - free_sequence_blocks
+def free_sequence_blocks(allocator, seq_id):
+    '''
+    release every block held by the given sequence back to the allocator's free pool 
+    and then remove the sequence's entry from the allocator's seq table. 
+
+    The function mutates the allocator in place and return None. 
+
+    Use free_block to return each block id, 
+    so the free-list bookkeeping stays consistent with the rest of the paged cache code.
+    '''
+
+    if seq_id not in allocator['seq_tables']:
+        return 
+
+
+    block_ids = allocator['seq_tables'][seq_id]
+
+    for block_id in block_ids:
+        free_block(allocator, block_id)
+    
+    allocator['seq_tables'].pop(seq_id)
+
+    if 'seq_lengths' in allocator:
+        if seq_id in allocator['seq_lengths']:
+            allocator['seq_lengths'].pop(seq_id)
+
