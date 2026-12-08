@@ -1072,3 +1072,20 @@ def priority_queue_push(heap, priority, request):
     heapq.heappush(heap, (priority, len(heap), request))
     return heap
 
+# Step 38 - priority_queue_pop
+import heapq
+
+def priority_queue_pop(heap):
+    '''
+    remove and return the request with the smallest priority value from a min-heap built with priority_queue_push
+    The heap stores tuples of the form (priority, counter, request). 
+    If the heap is empty, return None. Only the request payload is returned, not the priority or counter.
+    '''
+
+    if not heap:
+        return None 
+
+    priority, counter, req = heapq.heappop(heap)
+
+    return req
+
