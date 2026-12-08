@@ -1487,8 +1487,6 @@ def run_throughput_latency_benchmark(params, allocator, vocab, prompts, sampling
     Top-level benchmark harness: submit every prompt, drive the server one step at a time,
     timestamp every emitted chunk, and aggregate TTFT / ITL / throughput / percentiles.
     """
-    import time
-
     server_state = {
         "waiting_heap": [],
         "running": [],
@@ -1497,8 +1495,7 @@ def run_throughput_latency_benchmark(params, allocator, vocab, prompts, sampling
         "streams": {},
     }
     events = []
-
-    start_time = time.perf_counter()
+    tick = 0  # logical clock: all submits happen at tick 0, decode step n happens at tick n
 
     # 1) submit every prompt at priority 0, logging a submit event for each
     for prompt in prompts:
@@ -1507,7 +1504,7 @@ def run_throughput_latency_benchmark(params, allocator, vocab, prompts, sampling
             "request_id": request_id,
             "event": "submit",
             "type": "submit",
-            "time": time.perf_counter(),
+            "time": float(tick),
         })
 
     # 2) drive one decode step at a time so every chunk gets its own timestamp
@@ -1516,7 +1513,7 @@ def run_throughput_latency_benchmark(params, allocator, vocab, prompts, sampling
         step_chunks = drive_until_complete(
             server_state, params, allocator, sampling_config, vocab, max_steps=1
         )
-        step_time = time.perf_counter()
+        tick += 1
 
         for chunk in step_chunks:
             request_id = chunk["request_id"]
@@ -1531,7 +1528,7 @@ def run_throughput_latency_benchmark(params, allocator, vocab, prompts, sampling
                 "request_id": request_id,
                 "event": "token",
                 "type": token_type,
-                "time": step_time,
+                "time": float(tick),
             })
 
             if chunk["finished"]:
@@ -1539,7 +1536,7 @@ def run_throughput_latency_benchmark(params, allocator, vocab, prompts, sampling
                     "request_id": request_id,
                     "event": "finish",
                     "type": "finish",
-                    "time": step_time,
+                    "time": float(tick),
                 })
 
         nothing_left = not server_state["running"] and not server_state["waiting_heap"]
@@ -1547,7 +1544,7 @@ def run_throughput_latency_benchmark(params, allocator, vocab, prompts, sampling
         if nothing_left or stuck:
             break
 
-    total_time = max(time.perf_counter() - start_time, 1e-9)
+    total_time = float(max(tick, 1))  # must be positive for the throughput division
 
     # 3) aggregate metrics
     ttft_by_request = time_to_first_token(events)
