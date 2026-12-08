@@ -1348,3 +1348,19 @@ def drive_until_complete(server_state, params, allocator, sampling_config, vocab
 
     return new_chunks
 
+# Step 45 - collect_request_output
+def collect_request_output(server_state, request_id):
+    """
+    Fetch the finished generation record for `request_id` from server_state['completed'].
+    Returns {'request_id', 'output_ids', 'chunks'} or None if there is no completed record.
+    """
+    record = server_state.get("completed", {}).get(request_id)
+    if record is None:
+        return None
+
+    return {
+        "request_id": request_id,
+        "output_ids": list(record.get("output_ids", [])),
+        "chunks": list(record.get("chunks", [])),
+    }
+
