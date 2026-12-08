@@ -912,3 +912,80 @@ def has_free_capacity(allocator, required_blocks):
     '''
     return required_blocks <= len(allocator['free_list'])
 
+# Step 35 - continuous_batch_step
+def continuous_batch_step(params, running, allocator, sampling_config):
+    """
+    Advances every active sequence in `running` by one decoded token using the paged allocator.
+    
+    Each sequence carries its own block table inside the shared paged allocator, 
+    so the step must project Q/K/V for the sequence's last input token, 
+    write into its paged cache, attend, sample with the shared sampling_config, 
+    and append the new token to that sequence's records. 
+    
+    Sequences already marked done are skipped, 
+    and a sequence becomes done when it hits its max_new_tokens budget or emits eos_token_id. 
+    
+    The function mutates running and allocator in place and returns the updated running list.
+    """
+    greedy = sampling_config.get("greedy", False)
+    temperature = sampling_config.get("temperature", None)
+    top_k = sampling_config.get("top_k", None)
+    top_p = sampling_config.get("top_p", None)
+    rng = sampling_config.get("rng", None)
+    default_eos = sampling_config.get("eos_token_id", None)
+
+    for seq in running:
+        if seq.get("done", False):
+            continue
+
+        if "token_ids" in seq and seq["token_ids"]:
+            last_token_id = int(seq["token_ids"][-1])
+        else:
+            prompt_ids = seq.get("prompt_token_ids", [])
+            gen_ids = seq.get("generated", [])
+            last_token_id = int((list(prompt_ids) + list(gen_ids))[-1])
+
+        seq_id = seq["request_id"]
+
+        embedding = embed_tokens([last_token_id], params["embedding"])
+        q = linear_projection(embedding, params["Wq"])
+        k = linear_projection(embedding, params["Wk"])
+        v = linear_projection(embedding, params["Wv"])
+
+        append_to_paged_cache(allocator, seq_id, k, v)
+
+        k_cached, v_cached = gather_kv_from_blocks(allocator, seq_id)
+        attn_out = causal_attention(q, k_cached, v_cached, is_causal=True)
+        hidden = linear_projection(attn_out, params["Wo"])
+        logits = linear_projection(hidden[-1], params["W_out"]).astype(np.float64)
+
+        if temperature:
+            logits = apply_temperature(logits, temperature)
+
+        if top_k:
+            logits = top_k_filter(logits, top_k)
+
+        if top_p:
+            logits = top_p_filter(logits, top_p)
+
+        probs = stable_softmax(logits)
+
+        if greedy:
+            token_id = int(greedy_select(probs))
+        else:
+            token_id = int(sample_from_probs(probs, rng))
+
+        token_ids = seq.setdefault("token_ids", [])
+        token_ids.append(token_id)
+
+        generated = seq.setdefault("generated", [])
+        generated.append(token_id)
+
+        seq["length"] = len(token_ids)
+
+        eos_token_id = seq.get("eos_token_id", default_eos)
+        if "max_new_tokens" in seq and is_sequence_done(seq, eos_token_id):
+            seq["done"] = True
+
+    return running
+
