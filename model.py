@@ -1439,3 +1439,27 @@ def inter_token_latency(events):
 
     return mean_latency_by_request
 
+# Step 49 - aggregate_throughput
+def aggregate_throughput(events, total_time):
+    """
+    Overall throughput for a benchmark run.
+    Tokens = events of type 'token' or 'first_token'; requests = events of type 'finish'.
+    """
+    total_tokens = 0
+    total_requests = 0
+
+    for event in events:
+        event_type = event["type"]
+
+        if event_type == "token" or event_type == "first_token":
+            total_tokens += 1
+        elif event_type == "finish":
+            total_requests += 1
+
+    return {
+        "tokens_per_second": total_tokens / total_time,
+        "requests_per_second": total_requests / total_time,
+        "total_tokens": total_tokens,
+        "total_requests": total_requests,
+    }
+
