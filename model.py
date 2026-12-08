@@ -1091,6 +1091,11 @@ def priority_queue_pop(heap):
 
 # Step 39 - select_admissions
 def select_admissions(waiting_heap, allocator, block_size, max_admit):
+    '''
+    Walk the waiting priority queue 
+    and admit as many high-priority requests as the paged allocator can currently host, 
+    up to max_admit
+    '''
     if block_size is None:
         block_size = allocator.get("block_size", 1)
 
@@ -1162,4 +1167,21 @@ def preempt_sequence(sequence, allocator, waiting_heap):
 
     priority_queue_push(waiting_heap, priority, request)
     return request
+
+# Step 41 - schedule_step
+def schedule_step(waiting_heap, running, allocator, block_size, max_running):
+    '''
+    Given the current running batch and a waiting priority queue, 
+    enforce the max_running cap by preempting excess sequences, 
+    then admit as many waiting requests as the paged allocator can fit. 
+
+    Return a dict with the updated running list and the list of newly admitted requests that still need prefi
+    '''
+
+    while running > max_running:
+        evicted_seq = preempt_sequence() 
+        waiting_heap.push(evicted_seq)
+
+
+    select_admissions()
 
