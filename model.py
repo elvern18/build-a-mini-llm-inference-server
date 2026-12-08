@@ -1287,7 +1287,7 @@ def drive_until_complete(server_state, params, allocator, sampling_config, vocab
         free_sequence_blocks(allocator, rid)
 
     for _ in range(max_steps):
-        # 1) admit (priority order, stop at first request that doesn't fit)
+        # 1) admit waiting requests (highest priority first, stop at first that doesn't fit)
         while waiting_heap and len(running) < max_running:
             req = waiting_heap[0][2]
             prompt_ids = list(req["prompt_token_ids"])
@@ -1312,20 +1312,18 @@ def drive_until_complete(server_state, params, allocator, sampling_config, vocab
                 retire(seq, "length")
                 continue
 
+            # prefill: write the prompt's K/V into the paged cache (same as step 36)
             emb = embed_tokens(prompt_ids, params["embedding"])
             append_to_paged_cache(allocator, rid,
                                   linear_projection(emb, params["Wk"]),
                                   linear_projection(emb, params["Wv"]))
             running.append(seq)
-
-        if not running:
-            break
-
+            
         # 2) decode one step
         active = [s for s in running if not s["done"]]
         continuous_batch_step(params, running, allocator, sampling_config)
 
-        # 3) stream a chunk per new token
+        # 3) stream chunks
         for seq in active:
             tok = seq["generated"][-1]
             done = bool(seq["done"]) or is_sequence_done(seq, eos_token_id)
