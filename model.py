@@ -1177,11 +1177,19 @@ def schedule_step(waiting_heap, running, allocator, block_size, max_running):
 
     Return a dict with the updated running list and the list of newly admitted requests that still need prefi
     '''
+    evicted = [] 
 
-    while running > max_running:
-        evicted_seq = preempt_sequence() 
-        waiting_heap.push(evicted_seq)
+    while len(running) > max_running:
+        evicted_seq = running.pop(-1)
+        evicted_req = preempt_sequence(evicted_seq, allocator, waiting_heap) 
 
+        evicted.append(evicted_req)
 
-    select_admissions()
+    max_admit = max(0, max_running - len(running)) 
+    admitted = select_admissions(waiting_heap, allocator, block_size, max_admit) 
+
+    return {
+        'running': running,
+        'newly_admitted': admitted
+    }
 
