@@ -177,7 +177,6 @@ def decode_tokens(token_ids, vocab, skip_special=True):
 
     """
 
-    token_to_id: Dict[str, int] = vocab["token_to_id"]
     id_to_token: List[str] = vocab['id_to_token']
 
     tokens = [] 
@@ -1362,5 +1361,27 @@ def collect_request_output(server_state, request_id):
         "request_id": request_id,
         "output_ids": list(record.get("output_ids", [])),
         "chunks": list(record.get("chunks", [])),
+    }
+
+# Step 46 - build_completion_response
+def build_completion_response(server_state, request_id, vocab):
+    """
+    Assemble the final completion payload for a finished request, or None if not completed.
+
+    Look up the completed record, decode its output token ids into a string, 
+    and return a response dict with keys 'request_id', 'text', 'output_ids', and 'finish_reason'
+    """
+    output = collect_request_output(server_state, request_id)
+    if output is None:
+        return None
+
+    # collect_request_output omits finish_reason, so read it from the raw record
+    record = server_state.get("completed", {}).get(request_id, {})
+
+    return {
+        "request_id": request_id,
+        "text": decode_tokens(output["output_ids"], vocab),
+        "output_ids": output["output_ids"],
+        "finish_reason": record.get("finish_reason", "length"),
     }
 
