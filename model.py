@@ -1117,3 +1117,49 @@ def select_admissions(waiting_heap, allocator, block_size, max_admit):
 
     return admitted
 
+# Step 40 - preempt_sequence
+def preempt_sequence(sequence, allocator, waiting_heap):
+    """
+    Evict a running sequence, free its paged KV blocks, re-enqueue a rebuilt
+    request onto `waiting_heap` at its original priority, and return the request.
+
+    The function should release every paged block held by the sequence back to the allocator 
+    and re-enqueue the sequence's request onto the waiting priority queue at its original priority, 
+    so the scheduler can resume it later. 
+    
+    Return the request dict that was pushed back. 
+    The sequence dict carries the keys request_id, token_ids, block_ids, prompt_ids, max_new_tokens, and priority; 
+    rebuild the request record from these fields. Both allocator and waiting_heap are mutated in place.
+    """
+    seq = sequence
+    seq_id = seq["request_id"]
+    priority = seq.get("priority", 0)
+
+    if (
+        seq.get("block_ids")
+        and isinstance(allocator, dict)
+        and "seq_tables" in allocator
+        and seq_id not in allocator["seq_tables"]
+    ):
+        allocator["seq_tables"][seq_id] = list(seq["block_ids"])
+
+    free_sequence_blocks(allocator, seq_id)
+
+    raw_prompt = (
+        seq.get("prompt_token_ids")
+        if seq.get("prompt_token_ids") is not None
+        else seq.get("prompt_ids", [])
+    )
+    prompt_tokens = list(raw_prompt)
+
+    request = {
+        "request_id": seq_id,
+        "prompt_token_ids": prompt_tokens,
+        "prompt_ids": list(prompt_tokens),
+        "max_new_tokens": seq["max_new_tokens"],
+        "priority": priority,
+    }
+
+    priority_queue_push(waiting_heap, priority, request)
+    return request
+
