@@ -1210,3 +1210,27 @@ def format_stream_chunk(request_id, token_id, token_text, finished):
         'finished': finished
     }
 
+# Step 43 - submit_request
+def submit_request(server_state, prompt, max_new_tokens, priority, vocab):
+    '''
+    adds a new generation request to a running mini-LLM server. 
+
+    The function must encode the prompt, 
+    build a request record, 
+    and enqueue it in the waiting priority queue, 
+    while also assigning and returning a fresh string request id (e.g. 'req-0', 'req-1', ...). 
+
+    The integer counter at server_state['next_request_id'] must be bumped so subsequent calls get unique ids. 
+    The request is pushed with the given numeric priority; 
+    smaller priority values will be popped first by the scheduler.
+    '''
+
+    encoding = encode_prompt(prompt, vocab)
+    req_id = f"req-{server_state['next_request_id']}"
+
+    server_state['next_request_id'] += 1 
+    req = make_request(req_id, encoding, max_new_tokens, {})
+    priority_queue_push(server_state['waiting_heap'], priority, req)
+
+    return req_id
+
