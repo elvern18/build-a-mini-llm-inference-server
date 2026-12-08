@@ -989,3 +989,73 @@ def continuous_batch_step(params, running, allocator, sampling_config):
 
     return running
 
+# Step 36 - run_continuous_batching
+def run_continuous_batching(params, requests, allocator, sampling_config, max_steps):
+    '''
+    drive the full continuous-batching generation loop
+
+    Given a list of pending requests and a paged allocator, 
+    the function should keep a running batch of in-flight sequences, 
+    advance them one synchronized decode step at a time, 
+    retire any sequence that hits EOS or its max_new_tokens budget, 
+    and return a list of completion dicts (one per finished request) 
+    with keys 'request_id' and 'output_ids'. 
+    
+    Sequences should be admitted from the waiting list whenever there is room, 
+    and the loop must terminate when either everyone is done or max_steps decode iterations have elapsed.
+    '''
+
+    waiting = list(requests)
+    running = []
+    completed = []
+    default_eos = sampling_config.get("eos_token_id", None)
+
+    for _ in range(max_steps):
+        still_waiting = []
+        for req in waiting:
+            prompt_ids = list(req["prompt_token_ids"])
+            if blocks_needed(len(prompt_ids), allocator["block_size"]) > kv_blocks_in_use(allocator)["free"]:
+                still_waiting.append(req)
+                continue
+
+            if prompt_ids:
+                emb = embed_tokens(prompt_ids, params["embedding"])
+                k = linear_projection(emb, params["Wk"])
+                v = linear_projection(emb, params["Wv"])
+                append_to_paged_cache(allocator, req["request_id"], k, v)
+
+            running.append({
+                "request_id": req["request_id"],
+                "token_ids": prompt_ids,
+                "generated": [],
+                "length": len(prompt_ids),
+                "done": False,
+                "max_new_tokens": req["max_new_tokens"],
+                "eos_token_id": req.get("eos_token_id", default_eos),
+            })
+        waiting = still_waiting
+
+        if not running and not waiting:
+            break
+
+        if running:
+            continuous_batch_step(params, running, allocator, sampling_config)
+
+            still_running = []
+            for seq in running:
+                if is_sequence_done(seq, seq.get("eos_token_id", default_eos)):
+                    completed.append({"request_id": seq["request_id"], "output_ids": list(seq["generated"])})
+                    free_sequence_blocks(allocator, seq["request_id"])
+                else:
+                    still_running.append(seq)
+            running = still_running
+
+        if not running and not waiting:
+            break
+
+    for seq in running:
+        completed.append({"request_id": seq["request_id"], "output_ids": list(seq["generated"])})
+        free_sequence_blocks(allocator, seq["request_id"])
+
+    return completed
+
