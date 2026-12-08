@@ -904,3 +904,11 @@ def static_batch_generate(params, requests, sampling_config, max_new_tokens):
         for state in states 
     ]
 
+# Step 34 - has_free_capacity
+def has_free_capacity(allocator, required_blocks):
+    '''
+    return True only when the number of free blocks is at least required_blocks
+    Else, return False
+    '''
+    return required_blocks <= len(allocator['free_list'])
+
