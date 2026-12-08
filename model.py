@@ -1089,3 +1089,31 @@ def priority_queue_pop(heap):
 
     return req
 
+# Step 39 - select_admissions
+def select_admissions(waiting_heap, allocator, block_size, max_admit):
+    if block_size is None:
+        block_size = allocator.get("block_size", 1)
+
+    free_blocks = len(allocator["free_list"])
+    admitted = []
+
+    while waiting_heap:
+        if max_admit is not None and len(admitted) >= max_admit:
+            break
+
+        req = priority_queue_pop(waiting_heap)
+        if req is None:
+            break
+
+        prompt_ids = req.get("prompt_ids") or req.get("prompt_token_ids") or []
+        needed = blocks_needed(len(prompt_ids), block_size)
+
+        if needed <= free_blocks:
+            admitted.append(req)
+            free_blocks -= needed
+        else:
+            priority_queue_push(waiting_heap, req.get("priority", 0), req)
+            break
+
+    return admitted
+
