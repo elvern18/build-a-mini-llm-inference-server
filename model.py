@@ -1193,3 +1193,20 @@ def schedule_step(waiting_heap, running, allocator, block_size, max_running):
         'newly_admitted': admitted
     }
 
+# Step 42 - format_stream_chunk
+def format_stream_chunk(request_id, token_id, token_text, finished):
+    """
+    packages a single streaming token event into a chunk dict that the serving API yields back to clients. 
+    The returned dict must contain exactly the keys 'request_id', 'token_id', 'text', and 'finished', 
+    in that order, holding the corresponding inputs. 
+
+    This is the unit of output that a streaming endpoint emits once per generated token.
+    """
+
+    return {
+        "request_id": request_id,
+        'token_id': token_id,
+        'text': token_text,
+        'finished': finished
+    }
+
