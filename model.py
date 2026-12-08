@@ -1416,7 +1416,7 @@ def inter_token_latency(events):
     Timestamps are sorted per request, so out-of-order logs are handled.
     Requests with fewer than two token events map to 0.0.
     """
-    token_times_by_request = {}
+    token_times_by_request = {} # req_id -> [] of times 
     for event in events:
         if event["event"] != "token":
             continue
@@ -1424,11 +1424,12 @@ def inter_token_latency(events):
 
     mean_latency_by_request = {}
     for request_id, token_times in token_times_by_request.items():
-        sorted_times = sorted(token_times)
 
-        if len(sorted_times) < 2:
+        if len(token_times) < 2:
             mean_latency_by_request[request_id] = 0.0
             continue
+
+        sorted_times = sorted(token_times)
 
         gaps = [
             later_time - earlier_time
