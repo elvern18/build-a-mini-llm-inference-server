@@ -1481,3 +1481,83 @@ def latency_percentiles(latencies, percentiles):
 
     return percentile_to_latency
 
+# Step 51 - run_throughput_latency_benchmark
+def run_throughput_latency_benchmark(params, allocator, vocab, prompts, sampling_config, max_new_tokens, max_steps):
+    """
+    Top-level benchmark harness: submit every prompt, drive the server one step at a time,
+    timestamp every emitted chunk, and aggregate TTFT / ITL / throughput / percentiles.
+    """
+    import time
+
+    server_state = {
+        "waiting_heap": [],
+        "running": [],
+        "next_request_id": 0,
+        "completed": {},
+        "streams": {},
+    }
+    events = []
+
+    start_time = time.perf_counter()
+
+    # 1) submit every prompt at priority 0, logging a submit event for each
+    for prompt in prompts:
+        request_id = submit_request(server_state, prompt, max_new_tokens, 0, vocab)
+        events.append({
+            "request_id": request_id,
+            "event": "submit",
+            "type": "submit",
+            "time": time.perf_counter(),
+        })
+
+    # 2) drive one decode step at a time so every chunk gets its own timestamp
+    seen_first_token = set()
+    for _ in range(max_steps):
+        step_chunks = drive_until_complete(
+            server_state, params, allocator, sampling_config, vocab, max_steps=1
+        )
+        step_time = time.perf_counter()
+
+        for chunk in step_chunks:
+            request_id = chunk["request_id"]
+
+            if request_id in seen_first_token:
+                token_type = "token"
+            else:
+                token_type = "first_token"
+                seen_first_token.add(request_id)
+
+            events.append({
+                "request_id": request_id,
+                "event": "token",
+                "type": token_type,
+                "time": step_time,
+            })
+
+            if chunk["finished"]:
+                events.append({
+                    "request_id": request_id,
+                    "event": "finish",
+                    "type": "finish",
+                    "time": step_time,
+                })
+
+        nothing_left = not server_state["running"] and not server_state["waiting_heap"]
+        stuck = not step_chunks and not server_state["running"]
+        if nothing_left or stuck:
+            break
+
+    total_time = max(time.perf_counter() - start_time, 1e-9)
+
+    # 3) aggregate metrics
+    ttft_by_request = time_to_first_token(events)
+    percentiles = sampling_config.get("percentiles", [50, 90, 99])
+
+    return {
+        "ttft": ttft_by_request,
+        "itl": inter_token_latency(events),
+        "throughput": aggregate_throughput(events, total_time),
+        "percentiles": latency_percentiles(list(ttft_by_request.values()), percentiles),
+        "total_time": total_time,
+    }
+
