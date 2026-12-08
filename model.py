@@ -1409,3 +1409,32 @@ def time_to_first_token(events: list[dict]):
     
     return ttfts
 
+# Step 48 - inter_token_latency
+def inter_token_latency(events):
+    """
+    Mean gap between consecutive 'token' events, per request_id.
+    Timestamps are sorted per request, so out-of-order logs are handled.
+    Requests with fewer than two token events map to 0.0.
+    """
+    token_times_by_request = {}
+    for event in events:
+        if event["event"] != "token":
+            continue
+        token_times_by_request.setdefault(event["request_id"], []).append(event["time"])
+
+    mean_latency_by_request = {}
+    for request_id, token_times in token_times_by_request.items():
+        sorted_times = sorted(token_times)
+
+        if len(sorted_times) < 2:
+            mean_latency_by_request[request_id] = 0.0
+            continue
+
+        gaps = [
+            later_time - earlier_time
+            for earlier_time, later_time in zip(sorted_times, sorted_times[1:])
+        ]
+        mean_latency_by_request[request_id] = float(sum(gaps) / len(gaps))
+
+    return mean_latency_by_request
+
