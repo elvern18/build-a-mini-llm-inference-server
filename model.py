@@ -1385,3 +1385,27 @@ def build_completion_response(server_state, request_id, vocab):
         "finish_reason": record.get("finish_reason", "stop"),
     }
 
+# Step 47 - time_to_first_token
+def time_to_first_token(events: list[dict]):
+    '''
+ 
+    Each event is a dict with keys request_id, event (one of 'submit', 'token', 'finish'), and time (float seconds)
+
+    return ttft for each request_id 
+    '''
+    reqs = {}
+    ttfts = {} 
+    for event in events:
+        if event['event'] == "submit":
+            reqs[event['request_id']] = event['time']
+        
+        elif event['event'] == 'token':
+            time_from_start = event['time'] - reqs[event['request_id']]
+
+            if event['request_id'] not in ttfts:
+                ttfts[event['request_id']] = time_from_start
+            else:
+                ttfts[event['request_id']] = min(ttfts[event['request_id']], time_from_start) 
+    
+    return ttfts
+
