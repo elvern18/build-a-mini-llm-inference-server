@@ -1234,3 +1234,119 @@ def submit_request(server_state, prompt, max_new_tokens, priority, vocab):
 
     return req_id
 
+# Step 44 - drive_until_complete
+def drive_until_complete(server_state, params, allocator, sampling_config, vocab, max_steps):
+    '''
+    the server's main driver loop. 
+
+    Repeatedly admit waiting requests, 
+    decode the running batch, 
+    emit a stream chunk for every newly generated token, 
+    retire finished sequences (freeing their KV blocks),
+    and stop when the queues are drained or max_steps is reached.
+
+    Mutate server_state in place and return the list of new stream chunks produced during this call
+    do not return the server-state dictionary. 
+    An empty run (max_steps == 0, or nothing waiting/running) returns [].
+
+    server_state uses these keys (create any that are missing, leave any extra keys untouched):
+    waiting_heap: priority heap of pending request records (the same shape submit_request pushes)
+    running: list of in-flight sequence dicts
+    completed: dict mapping request_id to {request_id, output_ids, chunks, finish_reason}
+    streams: dict mapping request_id to the ordered list of chunks so far
+    max_running (optional, default 4): concurrency cap
+    eos_token_id (optional): stop token; fall back to sampling_config['eos_token_id'], then -1
+    The paged allocator is the separate allocator argument and already carries block_size and the free list. 
+    Do not require block_size on server_state. 
+    Each returned chunk must match format_stream_chunk: keys request_id, token_id, text, and finished.
+    '''
+    waiting_heap = server_state.setdefault("waiting_heap", [])
+    running = server_state.setdefault("running", [])
+    completed = server_state.setdefault("completed", {})
+    streams = server_state.setdefault("streams", {})
+    max_running = server_state.get("max_running", 4)
+
+    eos_token_id = server_state.get("eos_token_id")
+    if eos_token_id is None:
+        eos_token_id = (sampling_config or {}).get("eos_token_id", -1)
+    if eos_token_id is None:
+        eos_token_id = -1
+
+    new_chunks = []
+    if max_steps <= 0:
+        return new_chunks
+
+    def retire(seq, reason):
+        rid = seq["request_id"]
+        completed[rid] = {
+            "request_id": rid,
+            "output_ids": list(seq["generated"]),
+            "chunks": streams.setdefault(rid, []),
+            "finish_reason": reason,
+        }
+        free_sequence_blocks(allocator, rid)
+
+    for _ in range(max_steps):
+        # 1) admit (priority order, stop at first request that doesn't fit)
+        while waiting_heap and len(running) < max_running:
+            req = waiting_heap[0][2]
+            prompt_ids = list(req["prompt_token_ids"])
+            if blocks_needed(len(prompt_ids), allocator["block_size"]) > len(allocator.get("free_list", [])):
+                break
+            heapq.heappop(waiting_heap)
+
+            rid = req["request_id"]
+            streams.setdefault(rid, [])
+            seq = {
+                "request_id": rid,
+                "token_ids": prompt_ids,
+                "generated": [],
+                "length": len(prompt_ids),
+                "done": False,
+                "max_new_tokens": req["max_new_tokens"],
+                "eos_token_id": eos_token_id,
+            }
+
+            if req["max_new_tokens"] <= 0 or not prompt_ids:
+                seq["done"] = True
+                retire(seq, "length")
+                continue
+
+            emb = embed_tokens(prompt_ids, params["embedding"])
+            append_to_paged_cache(allocator, rid,
+                                  linear_projection(emb, params["Wk"]),
+                                  linear_projection(emb, params["Wv"]))
+            running.append(seq)
+
+        if not running:
+            break
+
+        # 2) decode one step
+        active = [s for s in running if not s["done"]]
+        continuous_batch_step(params, running, allocator, sampling_config)
+
+        # 3) stream a chunk per new token
+        for seq in active:
+            tok = seq["generated"][-1]
+            done = bool(seq["done"]) or is_sequence_done(seq, eos_token_id)
+            seq["done"] = done
+            chunk = format_stream_chunk(seq["request_id"], tok,
+                                        decode_tokens([tok], vocab), done)
+            streams[seq["request_id"]].append(chunk)
+            new_chunks.append(chunk)
+
+        # 4) retire finished, free KV blocks
+        still_running = []
+        for seq in running:
+            if seq["done"]:
+                hit_eos = bool(seq["generated"]) and seq["generated"][-1] == eos_token_id
+                retire(seq, "eos" if hit_eos else "length")
+            else:
+                still_running.append(seq)
+        running[:] = still_running
+
+        if not running and not waiting_heap:
+            break
+
+    return new_chunks
+
