@@ -1417,6 +1417,7 @@ def inter_token_latency(events):
     Requests with fewer than two token events map to 0.0.
     """
     token_times_by_request = {} # req_id -> [] of times 
+
     for event in events:
         if event["event"] != "token":
             continue
@@ -1424,18 +1425,18 @@ def inter_token_latency(events):
 
     mean_latency_by_request = {}
     for request_id, token_times in token_times_by_request.items():
+        sorted_times = sorted(token_times)
 
-        if len(token_times) < 2:
+        if len(sorted_times) < 2:
             mean_latency_by_request[request_id] = 0.0
             continue
 
-        sorted_times = sorted(token_times)
+        total_gap = 0
+        for i in range(1, len(sorted_times)):
+            total_gap += sorted_times[i] - sorted_times[i - 1]
 
-        gaps = [
-            later_time - earlier_time
-            for earlier_time, later_time in zip(sorted_times, sorted_times[1:])
-        ]
-        mean_latency_by_request[request_id] = float(sum(gaps) / len(gaps))
+        num_gaps = len(sorted_times) - 1
+        mean_latency_by_request[request_id] = total_gap / num_gaps
 
     return mean_latency_by_request
 
