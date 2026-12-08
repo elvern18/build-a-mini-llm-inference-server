@@ -1382,6 +1382,6 @@ def build_completion_response(server_state, request_id, vocab):
         "request_id": request_id,
         "text": decode_tokens(output["output_ids"], vocab),
         "output_ids": output["output_ids"],
-        "finish_reason": record.get("finish_reason", "length"),
+        "finish_reason": record.get("finish_reason", "stop"),
     }
 
