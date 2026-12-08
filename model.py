@@ -1464,3 +1464,20 @@ def aggregate_throughput(events, total_time):
         "total_requests": total_requests,
     }
 
+# Step 50 - latency_percentiles
+def latency_percentiles(latencies, percentiles):
+    """
+    Map each requested percentile (0-100) to its latency value (linear interpolation).
+    Empty input returns 0.0 for every requested percentile.
+    """
+    if len(latencies) == 0:
+        return {float(percentile): 0.0 for percentile in percentiles}
+
+    latency_array = np.asarray(latencies, dtype=np.float64)
+
+    percentile_to_latency = {}
+    for percentile in percentiles:
+        percentile_to_latency[float(percentile)] = float(np.percentile(latency_array, percentile))
+
+    return percentile_to_latency
+
