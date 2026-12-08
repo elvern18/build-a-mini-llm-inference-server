@@ -1059,3 +1059,16 @@ def run_continuous_batching(params, requests, allocator, sampling_config, max_st
 
     return completed
 
+# Step 37 - priority_queue_push
+import heapq
+
+def priority_queue_push(heap, priority, request):
+    '''
+    insert a request onto a min-heap priority queue keyed by priority (smaller value = higher priority). 
+    Each heap entry is a tuple (priority, counter, request) 
+    where counter provides a stable, deterministic tie-breaker 
+    so two requests with the same priority preserve their insertion order.
+    '''
+    heapq.heappush(heap, (priority, len(heap), request))
+    return heap
+
